@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>🛒 רשימת קניות</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;700;800&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0d0d1a; --surface: rgba(255,255,255,0.05);
+    --border: rgba(255,255,255,0.09); --text: #e8e8f0;
+    --muted: rgba(255,255,255,0.38); --accent: #7c6af7;
+    --green: #48c78e; --red: #ff6b6b;
+  }
+  body { background: var(--bg); font-family: 'Heebo', sans-serif; color: var(--text); min-height: 100vh; padding-bottom: 110px; }
+
+  /* ── HEADER ── */
+  header {
+    background: rgba(13,13,26,.93); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 18px 14px; position: sticky; top: 0; z-index: 50;
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .header-top h1 { font-size: 20px; font-weight: 800; }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  .sync-badge {
+    display: flex; align-items: center; gap: 5px;
+    border-radius: 20px; padding: 5px 10px;
+    border: 1px solid var(--border); font-size: 11px;
+    background: var(--surface); transition: all .3s; color: var(--muted);
+  }
+  .sync-badge.live { border-color: rgba(72,199,142,.4); background: rgba(72,199,142,.1); color: var(--green); }
+  .sync-badge.error { border-color: rgba(255,107,107,.4); background: rgba(255,107,107,.1); color: var(--red); }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #555; transition: all .3s; }
+  .sync-badge.live .sync-dot { background: var(--green); box-shadow: 0 0 7px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .progress-wrap { margin-bottom: 12px; }
+  .progress-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .progress-bar { height: 4px; background: rgba(255,255,255,.08); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #7c6af7, #48c78e); border-radius: 4px; transition: width .4s ease; }
+
+  .filter-tabs { display: flex; gap: 6px; }
+  .tab { padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; cursor: pointer; background: transparent; color: var(--muted); transition: all .2s; }
+  .tab.active { background: rgba(124,106,247,.25); border-color: #7c6af7; color: #b0a4ff; }
+
+  /* ── LIST ── */
+  #list-container { padding: 16px 16px 0; }
+  .category-label { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin: 0 4px 8px; }
+  .category-group { margin-bottom: 20px; }
+
+  .item-row {
+    display: flex; align-items: center;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 13px 14px; margin-bottom: 8px;
+    cursor: pointer; transition: all .22s; user-select: none;
+  }
+  .item-row.done { background: rgba(72,199,142,.06); border-color: rgba(72,199,142,.18); }
+  .item-row:active { transform: scale(.98); }
+
+  .cb {
+    width: 22px; height: 22px; border-radius: 7px;
+    border: 2px solid rgba(255,255,255,.22); background: transparent;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .2s;
+  }
+  .item-row.done .cb {
+    border-color: var(--green); background: linear-gradient(135deg, #48c78e, #06d6a0);
+    box-shadow: 0 0 10px rgba(72,199,142,.4);
+  }
+  .cb svg { display: none; }
+  .item-row.done .cb svg { display: block; }
+
+  .item-text { margin-right: 12px; flex: 1; font-size: 16px; transition: all .22s; }
+  .item-row.done .item-text { color: rgba(255,255,255,.3); text-decoration: line-through; }
+
+  .del-btn { background: none; border: none; color: rgba(255,255,255,.18); cursor: pointer; font-size: 20px; line-height: 1; padding: 0 4px; transition: color .2s; }
+  .del-btn:hover { color: var(--red); }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-state .emoji { font-size: 50px; margin-bottom: 12px; }
+
+  /* ── FAB ── */
+  #fab {
+    position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(135deg, #7c6af7, #5e4ad4);
+    border: none; border-radius: 30px; padding: 14px 28px;
+    color: #fff; font-family: inherit; font-size: 16px; font-weight: 700;
+    cursor: pointer; box-shadow: 0 8px 28px rgba(124,106,247,.5);
+    display: flex; align-items: center; gap: 8px; z-index: 60; white-space: nowrap;
+  }
+
+  /* ── BOTTOM SHEET ── */
+  #add-sheet {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(13,13,26,.97); backdrop-filter: blur(30px);
+    border-top: 1px solid var(--border); border-radius: 24px 24px 0 0;
+    padding: 22px 20px 40px; z-index: 200;
+  }
+  #add-sheet h3 { font-size: 16px; margin-bottom: 14px; }
+  #add-sheet input {
+    width: 100%; background: rgba(255,255,255,.07); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; font-size: 16px; color: var(--text);
+    outline: none; font-family: inherit; direction: rtl; margin-bottom: 12px;
+  }
+  .cat-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .cat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .chip { padding: 5px 10px; border-radius: 16px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; cursor: pointer; background: transparent; color: var(--muted); transition: all .2s; }
+  .chip.selected { background: rgba(124,106,247,.25); border-color: #7c6af7; color: #b0a4ff; }
+  .sheet-actions { display: flex; gap: 10px; }
+
+  .btn { padding: 12px 20px; border-radius: 12px; border: none; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity .2s, transform .1s; }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: linear-gradient(135deg, #7c6af7, #5e4ad4); color: #fff; flex: 2; box-shadow: 0 4px 20px rgba(124,106,247,.3); }
+  .btn-secondary { background: rgba(255,255,255,.07); border: 1px solid var(--border) !important; color: var(--muted); flex: 1; }
+
+  #clear-btn { background: rgba(255,100,100,.12); border: 1px solid rgba(255,100,100,.25); color: #ff8080; border-radius: 20px; padding: 5px 12px; font-size: 12px; font-family: inherit; cursor: pointer; display: none; }
+  #overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 150; }
+
+  /* connecting screen */
+  #connecting {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; gap: 16px; color: var(--muted);
+  }
+  .spinner { width: 36px; height: 36px; border: 3px solid rgba(124,106,247,.2); border-top-color: #7c6af7; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="connecting">
+  <div class="spinner"></div>
+  <span>מתחבר...</span>
+</div>
+
+<div id="main-app" style="display:none">
+  <header>
+    <div class="header-top">
+      <div>
+        <h1>🛒 רשימת קניות</h1>
+        <span style="font-size:11px;color:var(--muted)">משותפת עם בן/בת הזוג</span>
+      </div>
+      <div class="header-actions">
+        <div class="sync-badge" id="sync-badge"><div class="sync-dot"></div><span id="sync-text">מתחבר</span></div>
+        <button id="clear-btn" onclick="clearDone()">🗑 נקה</button>
+      </div>
+    </div>
+
+    <div class="progress-wrap" id="progress-wrap" style="display:none">
+      <div class="progress-labels">
+        <span id="prog-label">0 / 0 פריטים</span>
+        <span id="prog-pct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    </div>
+
+    <div class="filter-tabs">
+      <button class="tab active" onclick="setFilter('all',this)">הכל</button>
+      <button class="tab" onclick="setFilter('pending',this)">נותר</button>
+      <button class="tab" onclick="setFilter('done',this)">נאסף ✓</button>
+    </div>
+  </header>
+
+  <div id="list-container"></div>
+  <button id="fab" onclick="openSheet()"><span style="font-size:20px">+</span> הוסף פריט</button>
+</div>
+
+<div id="overlay" onclick="closeSheet()"></div>
+<div id="add-sheet">
+  <h3>➕ הוסף פריט</h3>
+  <input id="new-item-input" placeholder="שם המוצר..." onkeydown="if(event.key==='Enter')addItem()">
+  <div class="cat-label">קטגוריה:</div>
+  <div class="cat-chips" id="cat-chips"></div>
+  <div class="sheet-actions">
+    <button class="btn btn-secondary" onclick="closeSheet()">ביטול</button>
+    <button class="btn btn-primary" onclick="addItem()">הוסף לרשימה ✓</button>
+  </div>
+</div>
+
+<!-- ══════════════ FIREBASE SDK ══════════════ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, push, update, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey:            "AIzaSyBth2UqhrMb4vfWzoesc-VjkqpWGl",
+  authDomain:        "shoppinglist-87bbd.firebaseapp.com",
+  databaseURL:       "https://shoppinglist-87bbd-default-rtdb.firebaseio.com",
+  projectId:         "shoppinglist-87bbd",
+  storageBucket:     "shoppinglist-87bbd.firebasestorage.app",
+  messagingSenderId: "906700154160",
+  appId:             "1:906700154160:web:5ed0de12c2f4af9",
+  measurementId:     "G-JZY6T5Y3BB"
+};
+
+const CATEGORIES = ['🛒 כללי','🥩 בשר ודגים','🥛 מוצרי חלב','🥖 לחם','🥬 ירקות ופירות','🧴 ניקיון','🧂 יבשים','🧊 קפואים','🍷 משקאות'];
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+const itemsRef = ref(db, 'shopping/items');
+
+let items = {};
+let currentFilter = 'all';
+let selectedCat   = CATEGORIES[0];
+
+// ── REALTIME LISTENER ──
+onValue(itemsRef, (snapshot) => {
+  items = snapshot.val() || {};
+  document.getElementById('connecting').style.display = 'none';
+  document.getElementById('main-app').style.display   = 'block';
+  setSyncLive(true);
+  renderList();
+}, (err) => {
+  setSyncLive(false);
+  console.error(err);
+});
+
+// ── SYNC BADGE ──
+function setSyncLive(ok) {
+  const badge = document.getElementById('sync-badge');
+  const txt   = document.getElementById('sync-text');
+  badge.className = 'sync-badge ' + (ok ? 'live' : 'error');
+  txt.textContent  = ok ? 'מחובר בזמן אמת' : 'שגיאת חיבור';
+}
+
+// ── ADD ──
+window.addItem = async function() {
+  const input = document.getElementById('new-item-input');
+  const text  = input.value.trim();
+  if (!text) return;
+  await push(itemsRef, { text, cat: selectedCat, done: false, ts: Date.now() });
+  input.value = '';
+  closeSheet();
+};
+
+// ── TOGGLE ──
+window.toggleItem = async function(id) {
+  const it = items[id];
+  if (!it) return;
+  await update(ref(db, `shopping/items/${id}`), { done: !it.done });
+};
+
+// ── DELETE ──
+window.deleteItem = async function(id) {
+  await remove(ref(db, `shopping/items/${id}`));
+};
+
+// ── CLEAR DONE ──
+window.clearDone = async function() {
+  const promises = Object.entries(items)
+    .filter(([,v]) => v.done)
+    .map(([k]) => remove(ref(db, `shopping/items/${k}`)));
+  await Promise.all(promises);
+};
+
+// ── RENDER ──
+window.setFilter = function(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+};
+
+function renderList() {
+  const arr = Object.entries(items).map(([id,v]) => ({id,...v}))
+    .sort((a,b) => (a.ts||0)-(b.ts||0));
+
+  const total     = arr.length;
+  const doneCount = arr.filter(i => i.done).length;
+
+  // progress
+  const pw = document.getElementById('progress-wrap');
+  pw.style.display = total > 0 ? 'block' : 'none';
+  document.getElementById('prog-label').textContent = `${doneCount} / ${total} פריטים`;
+  document.getElementById('prog-pct').textContent   = total ? Math.round(doneCount/total*100)+'%' : '0%';
+  document.getElementById('progress-fill').style.width = total ? (doneCount/total*100)+'%' : '0%';
+
+  document.getElementById('clear-btn').style.display = doneCount > 0 ? 'block' : 'none';
+
+  let visible = arr;
+  if (currentFilter === 'pending') visible = arr.filter(i => !i.done);
+  if (currentFilter === 'done')    visible = arr.filter(i =>  i.done);
+
+  const container = document.getElementById('list-container');
+  if (visible.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="emoji">${total===0?'🛍️':'✅'}</div>
+      <p style="font-size:16px">${total===0?'הרשימה ריקה':'כל הפריטים נאספו!'}</p>
+      <p style="font-size:13px;margin-top:6px">${total===0?'לחץ + כדי להוסיף מוצרים':''}</p></div>`;
+    return;
+  }
+
+  const groups = {};
+  visible.forEach(it => {
+    const c = it.cat || '🛒 כללי';
+    if (!groups[c]) groups[c] = [];
+    groups[c].push(it);
+  });
+
+  container.innerHTML = Object.entries(groups).map(([cat, catItems]) => `
+    <div class="category-group">
+      <div class="category-label">${cat}</div>
+      ${catItems.map(it => `
+        <div class="item-row ${it.done?'done':''}" onclick="toggleItem('${it.id}')">
+          <div class="cb">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M2 6l3 3 5-5" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <span class="item-text">${esc(it.text)}</span>
+          <button class="del-btn" onclick="event.stopPropagation();deleteItem('${it.id}')">×</button>
+        </div>`).join('')}
+    </div>`).join('');
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── SHEET ──
+buildCatChips();
+function buildCatChips() {
+  document.getElementById('cat-chips').innerHTML = CATEGORIES.map(c =>
+    `<button class="chip ${c===selectedCat?'selected':''}" onclick="selectCat('${c}',this)">${c}</button>`
+  ).join('');
+}
+window.selectCat = function(c, el) {
+  selectedCat = c;
+  document.querySelectorAll('.chip').forEach(ch => ch.classList.remove('selected'));
+  el.classList.add('selected');
+};
+
+window.openSheet = function() {
+  document.getElementById('add-sheet').style.display = 'block';
+  document.getElementById('overlay').style.display   = 'block';
+  document.getElementById('fab').style.display       = 'none';
+  setTimeout(() => document.getElementById('new-item-input').focus(), 120);
+};
+window.closeSheet = function() {
+  document.getElementById('add-sheet').style.display = 'none';
+  document.getElementById('overlay').style.display   = 'none';
+  document.getElementById('fab').style.display       = 'flex';
+};
+
+</script>
+</body>
+</html>
